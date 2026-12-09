@@ -473,6 +473,7 @@ export default function AnimalDetail() {
           <SectionTitle title="Ratsion" sub={ration ? `${ration.name} · ${fmtDate(ration.startDate)} dan` : undefined} icon={<Icon3D name="hay" size={26} />} action={<Link to="/ratsion" className="text-[12.5px] font-semibold text-primary">Ratsionni o‘zgartirish →</Link>} />
           {ration ? (
             <>
+              <div className="-mx-1 overflow-x-auto px-1">
               <table className="tbl">
                 <thead>
                   <tr>
@@ -497,6 +498,7 @@ export default function AnimalDetail() {
                   })}
                 </tbody>
               </table>
+              </div>
               <div className="mt-3 grid grid-cols-2 gap-2.5 md:grid-cols-4">
                 <MiniStat label="Kuniga jami" value={`${fmtNum(sum(ration.items.map((i) => i.kg)), 1)} kg`} />
                 {sees('transactions') && <MiniStat label="Kunlik xarajat" value={`${fmtNum(dayCost)} so‘m`} />}

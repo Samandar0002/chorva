@@ -104,28 +104,28 @@ export default function Dairy() {
           <SectionTitle title="Sigirlar bo‘yicha" sub="Kim qancha sut beryapti" />
         </div>
         {perCow.length ? (
-          <table className="tbl min-w-[640px]">
+          <table className="tbl sm:min-w-[640px]">
             <thead>
               <tr>
                 <th>Sigir</th>
                 <th className="r">7 kun o‘rt.</th>
-                <th className="r">30 kun o‘rt.</th>
+                <th className="r hidden sm:table-cell">30 kun o‘rt.</th>
                 <th className="r">O‘zgarish</th>
-                <th className="r">Davr jami</th>
-                <th>Holat</th>
+                <th className="r hidden sm:table-cell">Davr jami</th>
+                <th className="hidden sm:table-cell">Holat</th>
               </tr>
             </thead>
             <tbody>
               {perCow.map((p) => (
                 <tr key={p.cow.id}>
-                  <td className="min-w-[180px]">
+                  <td className="sm:min-w-[180px]">
                     <AnimalMini animal={p.cow} sub={p.cow.breed} />
                   </td>
                   <td className="r font-bold">{p.a7.toFixed(1).replace('.', ',')} l</td>
-                  <td className="r">{p.a30.toFixed(1).replace('.', ',')} l</td>
+                  <td className="r hidden sm:table-cell">{p.a30.toFixed(1).replace('.', ',')} l</td>
                   <td className={cx('r font-semibold', p.trend < -0.08 ? 'text-danger' : p.trend > 0.03 ? 'text-ok' : 'text-muted')}>{p.trend ? `${p.trend > 0 ? '+' : ''}${(p.trend * 100).toFixed(0)}%` : '—'}</td>
-                  <td className="r">{fmtNum(p.total)} l</td>
-                  <td>
+                  <td className="r hidden sm:table-cell">{fmtNum(p.total)} l</td>
+                  <td className="hidden sm:table-cell">
                     {withdrawal.has(p.cow.id) ? <Badge tone="danger">Antibiotik — sut sotilmaydi</Badge> : p.trend < -0.08 ? <Badge tone="warn">Sut kamaymoqda</Badge> : <Badge tone="ok">Me’yorda</Badge>}
                   </td>
                 </tr>

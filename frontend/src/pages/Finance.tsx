@@ -98,6 +98,7 @@ export default function Finance() {
         </Card>
         <Card>
           <SectionTitle title="Turkumlar jadvali" />
+          <div className="-mx-1 overflow-x-auto px-1">
           <table className="tbl">
             <tbody>
               {[...f.incomeByCat.map((x) => ({ ...x, k: 'income' })), ...f.expenseByCat.map((x) => ({ ...x, k: 'expense' }))].map((x) => (
@@ -114,6 +115,7 @@ export default function Finance() {
               ))}
             </tbody>
           </table>
+          </div>
         </Card>
       </div>
 
@@ -129,12 +131,12 @@ export default function Finance() {
           <SearchBox value={q} onChange={setQ} placeholder="Izoh, hayvon…" className="min-w-[180px] flex-1" />
         </div>
         {list.length ? (
-          <table className="tbl min-w-[760px]">
+          <table className="tbl sm:min-w-[760px]">
             <thead>
               <tr>
-                <th>Sana</th>
+                <th className="hidden sm:table-cell">Sana</th>
                 <th>Turkum</th>
-                <th>Izoh</th>
+                <th className="hidden sm:table-cell">Izoh</th>
                 <th className="r">Summa</th>
                 <th />
               </tr>
@@ -142,30 +144,35 @@ export default function Finance() {
             <tbody>
               {list.map((t) => (
                 <tr key={t.id}>
-                  <td className="whitespace-nowrap">{fmtDate(t.date)}</td>
-                  <td className="whitespace-nowrap">
+                  <td className="hidden whitespace-nowrap sm:table-cell">{fmtDate(t.date)}</td>
+                  <td className="max-w-[160px] sm:max-w-none sm:whitespace-nowrap">
                     <Badge tone={t.kind === 'income' ? 'ok' : 'danger'}>{t.category}</Badge>
                     {t.auto && (
                       <span className="ml-1.5 inline-flex items-center gap-0.5 text-[11px] text-faint" title="Avtomatik yaratilgan">
                         <Zap size={11} /> avto
                       </span>
                     )}
+                    <div className="mt-1 truncate text-[12px] text-muted sm:hidden">
+                      {fmtDate(t.date)}
+                      {t.note ? ` · ${t.note}` : ''}
+                    </div>
                   </td>
-                  <td className="max-w-[360px] truncate text-muted">{t.note ?? '—'}</td>
+                  <td className="hidden max-w-[360px] truncate text-muted sm:table-cell">{t.note ?? '—'}</td>
                   <td className={cx('r font-bold', t.kind === 'income' ? 'text-ok' : 'text-danger')}>
                     {t.kind === 'income' ? '+' : '−'}
-                    {fmtMoney(t.amount)}
+                    <span className="sm:hidden">{fmtMoneyShort(t.amount)}</span>
+                    <span className="hidden sm:inline">{fmtMoney(t.amount)}</span>
                   </td>
                   <td className="r whitespace-nowrap">
                     {can('transactions') && !t.auto && (
-                      <>
+                      <div className="flex flex-col items-end gap-1 sm:flex-row sm:justify-end">
                         <Button size="sm" variant="ghost" onClick={() => setForm({ open: true, initial: t })}>
                           <Pencil size={14} />
                         </Button>
                         <ConfirmButton onConfirm={() => remove('transactions', t.id)} confirmText="O‘chirish?">
                           <Trash2 size={14} />
                         </ConfirmButton>
-                      </>
+                      </div>
                     )}
                   </td>
                 </tr>

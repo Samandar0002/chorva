@@ -3,14 +3,14 @@ import { Plus } from 'lucide-react'
 import { useData } from '../context/app'
 import type { Animal } from '../lib/types'
 import { adg, activeAnimals, animalLabel, currentWeight, settingsOf } from '../lib/calc'
-import { addDays, ageLabel, daysBetween, fmtDate, fmtNum, todayISO } from '../lib/format'
+import { addDays, ageLabel, daysBetween, fmtDate, fmtDateShort, fmtNum, todayISO } from '../lib/format'
 import { downloadCSV } from '../lib/csv'
-import { Badge, Button, Card, Empty, ExportButton, Icon3D, PageHeader, Spinner, Stat, cx } from '../components/ui'
+import { Badge, Button, Card, Empty, ExportButton, Icon3D, MiniStat, PageHeader, Spinner, Stat, cx } from '../components/ui'
 import { AnimalMini } from '../components/animals'
 import { AnimalForm } from '../components/forms'
 
 export default function Calves() {
-  const { data, loading, can, save } = useData()
+  const { data, loading, can } = useData()
   const s = settingsOf(data)
   const today = todayISO()
   const [adding, setAdding] = useState(false)
@@ -73,7 +73,41 @@ export default function Calves() {
           <Empty title="Buzoq yo‘q" text="Sigir tuqqanda Urug‘lantirish bo‘limidan “Tug‘di” tugmasini bosing — buzoq avtomatik qo‘shiladi." />
         </Card>
       ) : (
-        <Card pad={false} className="overflow-x-auto">
+        <>
+        <div className="flex flex-col gap-3 md:hidden">
+          {rows.map(({ c, age, mother, g, w, milkDays }) => (
+            <Card key={c.id} className="flex flex-col gap-3">
+              <AnimalMini animal={c} sub={`${c.sex === 'F' ? 'urg‘ochi' : 'erkak'} · ${ageLabel(c.birthDate)} · ${fmtDate(c.birthDate)}`} />
+              <div className="flex items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-[12.5px]">
+                <span className="shrink-0 text-muted">Onasi:</span>
+                {mother ? <span className="min-w-0 flex-1"><AnimalMini animal={mother} sub={c.fatherInfo ? `ota: ${c.fatherInfo}` : undefined} /></span> : <span className="text-ink">{c.fatherInfo ?? '—'}</span>}
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <MiniStat label="Tug‘ilganda" value={c.birthWeight ? `${c.birthWeight} kg` : '—'} />
+                <MiniStat label="Hozir" value={`${fmtNum(w)} kg`} />
+                <MiniStat label="Kunlik" value={g !== undefined ? `${g.toFixed(2).replace('.', ',')} kg` : '—'} tone={g !== undefined && g < 0.6 ? 'danger' : undefined} />
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
+                <span>
+                  <span className="text-muted">Sut emish: </span>
+                  {c.milkFeedingEnd ? (
+                    <b className="text-ink">{milkDays} kun ({fmtDateShort(c.milkFeedingEnd)} gacha)</b>
+                  ) : (
+                    <Badge tone={age >= s.weaningDays - 5 ? 'warn' : 'info'}>{age} kun — davom etmoqda</Badge>
+                  )}
+                </span>
+                <span>
+                  <span className="text-muted">Yemga: </span>
+                  {c.feedStartDate ? <b className="text-ink">{fmtDate(c.feedStartDate)}</b> : <span className="text-faint">hali yo‘q</span>}
+                </span>
+              </div>
+              <div className="flex justify-start [&>div]:justify-start">
+                <Actions c={c} age={age} />
+              </div>
+            </Card>
+          ))}
+        </div>
+        <Card pad={false} className="hidden overflow-x-auto md:block">
           <table className="tbl min-w-[920px]">
             <thead>
               <tr>
@@ -108,33 +142,44 @@ export default function Calves() {
                   </td>
                   <td className="whitespace-nowrap text-[12.5px]">{c.feedStartDate ? fmtDate(c.feedStartDate) : <span className="text-faint">hali yo‘q</span>}</td>
                   <td className="r">
-                    {can('animals') && (
-                      <div className="flex justify-end gap-1">
-                        {!c.milkFeedingEnd && (
-                          <Button size="sm" variant="soft" onClick={() => save('animals', { ...c, milkFeedingEnd: today, feedStartDate: c.feedStartDate ?? today })}>
-                            Sutdan ajratish
-                          </Button>
-                        )}
-                        {c.milkFeedingEnd && !c.feedStartDate && (
-                          <Button size="sm" variant="soft" onClick={() => save('animals', { ...c, feedStartDate: today })}>
-                            Yemga qo‘shish
-                          </Button>
-                        )}
-                        {age > 150 && (
-                          <Button size="sm" variant="ghost" onClick={() => save('animals', { ...c, type: c.sex === 'F' ? 'heifer' : 'bull', group: c.sex === 'F' ? 'G‘unajinlar' : 'Bo‘rdoqi', fatteningStart: c.sex === 'M' ? today : undefined })}>
-                            {c.sex === 'F' ? 'G‘unajinga' : 'Bo‘rdoqiga'}
-                          </Button>
-                        )}
-                      </div>
-                    )}
+                    <Actions c={c} age={age} />
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </Card>
+        </>
       )}
       <AnimalForm open={adding} onClose={() => setAdding(false)} presetType="calf" />
     </div>
+  )
+}
+
+function Actions({ c, age }: { c: Animal; age: number }) {
+  const { can, save } = useData()
+  const today = todayISO()
+  return (
+    <>
+    {can('animals') && (
+      <div className="flex flex-wrap justify-end gap-1">
+        {!c.milkFeedingEnd && (
+          <Button size="sm" variant="soft" onClick={() => save('animals', { ...c, milkFeedingEnd: today, feedStartDate: c.feedStartDate ?? today })}>
+            Sutdan ajratish
+          </Button>
+        )}
+        {c.milkFeedingEnd && !c.feedStartDate && (
+          <Button size="sm" variant="soft" onClick={() => save('animals', { ...c, feedStartDate: today })}>
+            Yemga qo‘shish
+          </Button>
+        )}
+        {age > 150 && (
+          <Button size="sm" variant="ghost" onClick={() => save('animals', { ...c, type: c.sex === 'F' ? 'heifer' : 'bull', group: c.sex === 'F' ? 'G‘unajinlar' : 'Bo‘rdoqi', fatteningStart: c.sex === 'M' ? today : undefined })}>
+            {c.sex === 'F' ? 'G‘unajinga' : 'Bo‘rdoqiga'}
+          </Button>
+        )}
+      </div>
+    )}
+    </>
   )
 }

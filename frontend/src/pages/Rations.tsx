@@ -42,6 +42,7 @@ export default function Rations() {
               />
               {r ? (
                 <>
+                  <div className="-mx-1 overflow-x-auto px-1">
                   <table className="tbl">
                     <thead>
                       <tr>
@@ -62,6 +63,7 @@ export default function Rations() {
                       ))}
                     </tbody>
                   </table>
+                  </div>
                   <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 rounded-2xl bg-surface-2 px-3.5 py-2.5 text-[13px]">
                     <span className="text-muted">
                       1 boshga: <b className="text-ink">{fmtNum(sum(r.items.map((i) => i.kg)), 1)} kg/kun</b>

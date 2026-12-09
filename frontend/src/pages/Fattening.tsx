@@ -4,7 +4,7 @@ import { useData } from '../context/app'
 import { bullForecast, isFattening, settingsOf, type BullForecast } from '../lib/calc'
 import { fmtDate, fmtDateShort, fmtMoney, fmtMoneyShort, fmtNum, sum } from '../lib/format'
 import { downloadCSV } from '../lib/csv'
-import { Badge, Button, Card, Empty, ExportButton, Icon3D, PageHeader, SectionTitle, Segmented, Spinner, Stat, cx } from '../components/ui'
+import { Badge, Button, Card, Empty, ExportButton, Icon3D, MiniStat, PageHeader, SectionTitle, Segmented, Spinner, Stat, cx } from '../components/ui'
 import { AnimalMini } from '../components/animals'
 import { AnimalForm, WeightForm } from '../components/forms'
 import { MultiLine } from '../components/charts'
@@ -109,7 +109,40 @@ export default function Fattening() {
           <Empty title={tab === 'active' ? 'Bo‘rdoqida buqa yo‘q' : 'Hali sotilmagan'} action={tab === 'active' && can('animals') && <Button onClick={() => setAdding(true)}>Buqa qo‘shish</Button>} />
         </Card>
       ) : (
-        <Card pad={false} className="overflow-x-auto">
+        <>
+        <div className="flex flex-col gap-3 md:hidden">
+          {list.map((f) => (
+            <Card key={f.animal.id} className="flex flex-col gap-3">
+              <AnimalMini animal={f.animal} sub={`${f.animal.breed}${f.animal.seller ? ` · ${f.animal.seller}` : ''}`} />
+              <div className="grid grid-cols-2 gap-2">
+                <MiniStat label={`Kirgan · ${f.days} kun`} value={`${fmtNum(f.entryWeight)} kg`} />
+                <MiniStat label={tab === 'active' ? 'Hozir' : 'Sotuvda'} value={`${fmtNum(f.weight)} kg${f.weight && f.entryWeight ? ` (+${fmtNum(f.weight - f.entryWeight)})` : ''}`} />
+                <MiniStat label="Kunlik o‘sish" value={f.adg !== undefined ? `${f.adg.toFixed(2).replace('.', ',')} kg` : '—'} tone={f.adg !== undefined && f.adg < 0.7 ? 'danger' : undefined} />
+                {money ? <MiniStat label="Yem xarajati" value={f.feedCost !== undefined ? fmtMoneyShort(f.feedCost) : '—'} /> : <MiniStat label="Kirgan sana" value={fmtDateShort(f.animal.fatteningStart ?? f.animal.purchaseDate)} />}
+                {money && <MiniStat label="Olingan narx" value={f.animal.purchasePrice !== undefined ? fmtMoneyShort(f.animal.purchasePrice) : '—'} />}
+                {money && <MiniStat label={tab === 'active' ? 'Hozirgi qiymat' : 'Sotilgan narx'} value={f.valueNow !== undefined ? fmtMoneyShort(f.valueNow) : '—'} />}
+              </div>
+              {(money || tab === 'active') && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-2 px-3 py-2 text-[13px]">
+                  {money && (
+                    <span className={cx('font-bold', (f.profitNow ?? 0) < 0 ? 'text-danger' : 'text-ok')}>Foyda: {f.profitNow !== undefined ? fmtMoneyShort(f.profitNow) : '—'}</span>
+                  )}
+                  {tab === 'active' &&
+                    (f.daysToTarget === 0 ? (
+                      <Badge tone="ok">Sotuvga tayyor</Badge>
+                    ) : f.targetDate ? (
+                      <span className="text-muted">
+                        AI: <b className="text-ink">{fmtDateShort(f.targetDate)}</b> ({f.daysToTarget} kun)
+                      </span>
+                    ) : (
+                      <span className="text-faint">Vazn yetarli emas</span>
+                    ))}
+                </div>
+              )}
+            </Card>
+          ))}
+        </div>
+        <Card pad={false} className="hidden overflow-x-auto md:block">
           <table className="tbl min-w-[980px]">
             <thead>
               <tr>
@@ -169,6 +202,7 @@ export default function Fattening() {
             </tbody>
           </table>
         </Card>
+        </>
       )}
 
       <p className="text-[12px] text-faint">

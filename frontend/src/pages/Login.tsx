@@ -1,19 +1,15 @@
 import { useState, type FormEvent } from 'react'
 import { useAuth, useTheme, LOCAL_MODE } from '../context/app'
 import { DEMO_ACCOUNTS } from '../lib/seed'
-import { Button, Field, Input, Segmented, Icon3D } from '../components/ui'
+import { Button, Field, Input, Icon3D } from '../components/ui'
 import { Moon, Sun } from 'lucide-react'
 import { EMBEDDED_PHOTOS } from '../lib/embeddedPhotos'
 
 export default function Login() {
-  const { login, register } = useAuth()
+  const { login } = useAuth()
   const { dark, setPref } = useTheme()
-  const [mode, setMode] = useState<'login' | 'register'>('login')
   const [phone, setPhone] = useState('+998')
   const [password, setPassword] = useState('')
-  const [fullName, setFullName] = useState('')
-  const [farmName, setFarmName] = useState('')
-  const [address, setAddress] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
@@ -22,8 +18,7 @@ export default function Login() {
     setBusy(true)
     setErr(null)
     try {
-      if (mode === 'login') await login(phone, password)
-      else await register({ fullName, phone, password, farmName, address: address || undefined })
+      await login(phone, password)
     } catch (e2) {
       setErr(e2 instanceof Error ? e2.message : 'Xatolik')
     } finally {
@@ -83,49 +78,31 @@ export default function Login() {
               <p className="text-sm text-muted">ferma boshqaruv tizimi</p>
             </div>
           </div>
-          <h2 className="text-[26px] font-extrabold tracking-tight text-ink">{mode === 'login' ? 'Xush kelibsiz' : 'Fermangizni oching'}</h2>
-          <p className="mt-1 text-[14px] text-muted">{mode === 'login' ? 'Telefon raqam va parol bilan kiring' : 'Bir daqiqada ro‘yxatdan o‘ting — bepul'}</p>
-
-          <Segmented
-            className="mt-5"
-            value={mode}
-            onChange={(m) => {
-              setMode(m)
-              setErr(null)
-            }}
-            options={[
-              { value: 'login', label: 'Kirish' },
-              { value: 'register', label: 'Yangi ferma' },
-            ]}
-          />
+          <h2 className="text-[26px] font-extrabold tracking-tight text-ink">Xush kelibsiz</h2>
+          <p className="mt-1 text-[14px] text-muted">Telefon raqam va parol bilan kiring</p>
 
           <form onSubmit={submit} className="mt-5 flex flex-col gap-3.5">
-            {mode === 'register' && (
-              <>
-                <Field label="Ism familiyangiz" required>
-                  <Input value={fullName} onChange={(e) => setFullName(e.target.value)} required autoComplete="name" />
-                </Field>
-                <Field label="Ferma nomi" required>
-                  <Input value={farmName} onChange={(e) => setFarmName(e.target.value)} placeholder="Karimov fermer xo‘jaligi" required />
-                </Field>
-                <Field label="Manzil">
-                  <Input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Viloyat, tuman" />
-                </Field>
-              </>
-            )}
             <Field label="Telefon raqam" required>
               <Input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete="tel" required />
             </Field>
-            <Field label="Parol" required hint={mode === 'register' ? 'Kamida 6 belgi' : undefined}>
-              <Input value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required />
+            <Field label="Parol" required>
+              <Input value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete="current-password" required />
             </Field>
             {err && <p className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm font-medium text-danger">{err}</p>}
             <Button type="submit" size="lg" loading={busy} className="mt-1">
-              {mode === 'login' ? 'Kirish' : 'Fermani ochish'}
+              Kirish
             </Button>
           </form>
 
-          {mode === 'login' && LOCAL_MODE && (
+          <div className="mt-5 flex items-start gap-3 rounded-2xl border border-line bg-surface-2 p-4">
+            <Icon3D name="barn" size={30} />
+            <div className="text-[12.5px] leading-relaxed text-muted">
+              <p className="font-semibold text-ink">Fermangizni ulamoqchimisiz?</p>
+              Yangi ferma tizim administratori tomonidan ochiladi. Administrator sizga telefon raqam va parol beradi — shu bilan kirib, jamoangizni o‘zingiz qo‘shasiz.
+            </div>
+          </div>
+
+          {LOCAL_MODE && (
             <div className="mt-6 rounded-2xl border border-line bg-surface p-4">
               <p className="text-[12.5px] font-semibold text-muted">Sinab ko‘rish uchun demo hisoblar</p>
               <div className="mt-2.5 flex flex-wrap gap-2">
@@ -143,7 +120,7 @@ export default function Login() {
                   </button>
                 ))}
               </div>
-              <p className="mt-3 text-[11.5px] leading-relaxed text-faint">Bu versiyada ma’lumotlar shu qurilmada (brauzerda) saqlanadi. O‘z fermangiz uchun “Yangi ferma” orqali ro‘yxatdan o‘ting.</p>
+              <p className="mt-3 text-[11.5px] leading-relaxed text-faint">Bu sinov versiyasida ma’lumotlar shu qurilmada (brauzerda) saqlanadi. “Super admin” bilan kirib yangi ferma ochib ko‘rishingiz mumkin.</p>
             </div>
           )}
         </div>
