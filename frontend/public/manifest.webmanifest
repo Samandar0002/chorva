@@ -1,0 +1,11 @@
+{
+  "name": "Chorva — ferma boshqaruvi",
+  "short_name": "Chorva",
+  "lang": "uz",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f5ef",
+  "theme_color": "#12261d",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
