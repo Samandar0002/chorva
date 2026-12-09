@@ -59,8 +59,29 @@ CREATE TABLE IF NOT EXISTS v2_records (
   PRIMARY KEY (farm_id, collection, id)
 );
 CREATE INDEX IF NOT EXISTS v2_records_farm_idx ON v2_records (farm_id, collection);
+ALTER TABLE v2_users ADD COLUMN IF NOT EXISTS is_super BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE v2_farms ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE v2_farms ADD COLUMN IF NOT EXISTS note TEXT;
 `
 
 export async function migrate() {
   await q(SCHEMA)
+}
+
+/**
+ * SUPER_ADMIN_PHONE va SUPER_ADMIN_PASSWORD berilsa, shu hisob tizim administratori qilinadi
+ * (yo‘q bo‘lsa yaratiladi, bor bo‘lsa paroli yangilanadi).
+ */
+export async function ensureSuperAdmin(phoneRaw, password, fullName = 'Tizim administratori') {
+  const { default: bcrypt } = await import('bcryptjs')
+  const { randomUUID } = await import('node:crypto')
+  const phone = String(phoneRaw).replace(/[^\d+]/g, '')
+  if (phone.length < 9 || String(password).length < 8) throw new Error('Super admin: telefon to‘liq, parol kamida 8 belgi bo‘lsin')
+  const hash = await bcrypt.hash(String(password), 10)
+  await q(
+    `INSERT INTO v2_users (id, phone, full_name, pass_hash, is_super) VALUES ($1,$2,$3,$4,true)
+     ON CONFLICT (phone) DO UPDATE SET pass_hash = EXCLUDED.pass_hash, is_super = true`,
+    [randomUUID().replace(/-/g, '').slice(0, 20), phone, fullName, hash],
+  )
+  return phone
 }

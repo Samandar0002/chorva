@@ -28,15 +28,15 @@ const normPhone = (p) => String(p ?? '').replace(/[^\d+]/g, '')
 const str = (v, max = 300) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 const sign = (userId) => jwt.sign({ sub: userId }, JWT_SECRET, { expiresIn: '60d' })
 
-const publicUser = (u) => ({ id: u.id, phone: u.phone, fullName: u.full_name, profile: u.profile ?? {} })
+const publicUser = (u) => ({ id: u.id, phone: u.phone, fullName: u.full_name, profile: u.profile ?? {}, isSuperAdmin: !!u.is_super })
 
 async function farmsOf(userId) {
   const { rows } = await q(
-    `SELECT m.farm_id, m.role, f.name, f.address FROM v2_members m JOIN v2_farms f ON f.id = m.farm_id
+    `SELECT m.farm_id, m.role, f.name, f.address, f.active FROM v2_members m JOIN v2_farms f ON f.id = m.farm_id
      WHERE m.user_id = $1 ORDER BY m.created_at`,
     [userId],
   )
-  return rows.map((r) => ({ farmId: r.farm_id, farmName: r.name, address: r.address ?? undefined, role: r.role }))
+  return rows.map((r) => ({ farmId: r.farm_id, farmName: r.name, address: r.address ?? undefined, role: r.role, active: r.active }))
 }
 
 async function session(u) {
@@ -62,8 +62,12 @@ async function authenticate(req, _res, next) {
 
 async function farmRole(req, _res, next) {
   try {
-    const { rows } = await q('SELECT role FROM v2_members WHERE farm_id = $1 AND user_id = $2', [req.params.farmId, req.user.id])
+    const { rows } = await q(
+      'SELECT m.role, f.active FROM v2_members m JOIN v2_farms f ON f.id = m.farm_id WHERE m.farm_id = $1 AND m.user_id = $2',
+      [req.params.farmId, req.user.id],
+    )
     if (!rows[0]) throw new HttpError(403, 'Sizda bu fermaga kirish huquqi yo‘q')
+    if (!rows[0].active) throw new HttpError(423, 'Ferma vaqtincha to‘xtatilgan. Administrator bilan bog‘laning.')
     req.role = rows[0].role
     next()
   } catch (e) {
@@ -94,31 +98,8 @@ export function createApp() {
   const api = express.Router()
 
   // ---------------- Auth ----------------
-  api.post('/auth/register', h(async (req, res) => {
-    const fullName = str(req.body.fullName, 120)
-    const farmName = str(req.body.farmName, 120)
-    const address = str(req.body.address, 300) || null
-    const phone = normPhone(req.body.phone)
-    const password = String(req.body.password ?? '')
-    if (!fullName) fail(422, 'Ismingizni kiriting')
-    if (!farmName) fail(422, 'Ferma nomini kiriting')
-    if (phone.length < 9) fail(422, 'Telefon raqamni to‘liq kiriting')
-    if (password.length < 6) fail(422, 'Parol kamida 6 belgi bo‘lsin')
-    const exists = await q('SELECT 1 FROM v2_users WHERE phone = $1', [phone])
-    if (exists.rowCount) fail(409, 'Bu raqam bilan hisob allaqachon bor — Kirish bo‘limidan kiring')
-    const u = await tx(async (c) => {
-      const id = uid()
-      const farmId = uid()
-      const { rows } = await c.query(
-        'INSERT INTO v2_users (id, phone, full_name, pass_hash) VALUES ($1,$2,$3,$4) RETURNING *',
-        [id, phone, fullName, await bcrypt.hash(password, 10)],
-      )
-      await c.query('INSERT INTO v2_farms (id, name, address, created_by) VALUES ($1,$2,$3,$4)', [farmId, farmName, address, id])
-      await c.query("INSERT INTO v2_members (farm_id, user_id, role) VALUES ($1,$2,'ADMIN')", [farmId, id])
-      return rows[0]
-    })
-    res.status(201).json(await session(u))
-  }))
+  // Ochiq ro‘yxatdan o‘tish yopilgan: fermalarni faqat super admin ochadi
+  api.post('/auth/register', (_req, _res, next) => next(new HttpError(403, 'Yangi ferma administrator tomonidan ochiladi')))
 
   api.post('/auth/login', h(async (req, res) => {
     const phone = normPhone(req.body.phone)
@@ -151,17 +132,96 @@ export function createApp() {
   }))
 
   // ---------------- Farms ----------------
-  api.post('/farms', h(async (req, res) => {
-    const name = str(req.body.name, 120)
-    if (!name) fail(422, 'Ferma nomini kiriting')
-    const address = str(req.body.address, 300) || null
-    const id = uid()
-    await tx(async (c) => {
-      await c.query('INSERT INTO v2_farms (id, name, address, created_by) VALUES ($1,$2,$3,$4)', [id, name, address, req.user.id])
-      await c.query("INSERT INTO v2_members (farm_id, user_id, role) VALUES ($1,$2,'ADMIN')", [id, req.user.id])
-    })
-    res.status(201).json({ farmId: id, farmName: name, address: address ?? undefined, role: 'ADMIN' })
+  // ---------------- Super admin ----------------
+  const admin = express.Router()
+  admin.use((req, _res, next) => (req.user.is_super ? next() : next(new HttpError(403, 'Bu amal faqat tizim administratori uchun'))))
+
+  const ADMIN_FARMS_SQL = `
+    SELECT f.id, f.name, f.address, f.note, f.active, f.created_at,
+      (SELECT count(*)::int FROM v2_members m WHERE m.farm_id = f.id) AS members,
+      (SELECT count(*)::int FROM v2_records r WHERE r.farm_id = f.id AND r.collection = 'animals'
+         AND COALESCE(r.data->>'status', 'active') = 'active') AS animals,
+      o.id AS owner_id, o.full_name AS owner_name, o.phone AS owner_phone
+    FROM v2_farms f
+    LEFT JOIN LATERAL (
+      SELECT u.id, u.full_name, u.phone FROM v2_members m JOIN v2_users u ON u.id = m.user_id
+      WHERE m.farm_id = f.id AND m.role = 'ADMIN' ORDER BY m.created_at LIMIT 1
+    ) o ON true`
+  const adminFarmRow = (r) => ({
+    farmId: r.id,
+    name: r.name,
+    address: r.address ?? undefined,
+    note: r.note ?? undefined,
+    active: r.active,
+    createdAt: new Date(r.created_at).toISOString(),
+    owner: r.owner_id ? { userId: r.owner_id, fullName: r.owner_name, phone: r.owner_phone } : undefined,
+    members: r.members,
+    animals: r.animals,
+  })
+
+  admin.get('/farms', h(async (_req, res) => {
+    const { rows } = await q(`${ADMIN_FARMS_SQL} ORDER BY f.created_at DESC`)
+    res.json(rows.map(adminFarmRow))
   }))
+
+  admin.post('/farms', h(async (req, res) => {
+    const farmName = str(req.body.farmName, 120)
+    const phone = normPhone(req.body.ownerPhone)
+    if (farmName.length < 2) fail(422, 'Ferma nomini kiriting')
+    if (phone.length < 9) fail(422, 'Egasining telefon raqamini to‘liq kiriting')
+    const farmId = uid()
+    const created = await tx(async (c) => {
+      let { rows } = await c.query('SELECT * FROM v2_users WHERE phone = $1', [phone])
+      let owner = rows[0]
+      if (owner?.is_super) fail(422, 'Administrator raqamini ferma egasi qilib bo‘lmaydi')
+      const isNew = !owner
+      if (!owner) {
+        const fullName = str(req.body.ownerName, 120)
+        const password = String(req.body.ownerPassword ?? '')
+        if (!fullName) fail(422, 'Egasining ismini kiriting')
+        if (password.length < 6) fail(422, 'Parol kamida 6 belgi bo‘lsin')
+        ;({ rows } = await c.query('INSERT INTO v2_users (id, phone, full_name, pass_hash) VALUES ($1,$2,$3,$4) RETURNING *', [
+          uid(), phone, fullName, await bcrypt.hash(password, 10),
+        ]))
+        owner = rows[0]
+      }
+      await c.query('INSERT INTO v2_farms (id, name, address, note, created_by) VALUES ($1,$2,$3,$4,$5)', [
+        farmId, farmName, str(req.body.address, 300) || null, str(req.body.note, 2000) || null, req.user.id,
+      ])
+      await c.query("INSERT INTO v2_members (farm_id, user_id, role) VALUES ($1,$2,'ADMIN')", [farmId, owner.id])
+      return isNew
+    })
+    const { rows } = await q(`${ADMIN_FARMS_SQL} WHERE f.id = $1`, [farmId])
+    res.status(201).json({ ...adminFarmRow(rows[0]), ownerCreated: created })
+  }))
+
+  admin.put('/farms/:farmId', h(async (req, res) => {
+    const { rows } = await q('SELECT * FROM v2_farms WHERE id = $1', [req.params.farmId])
+    const f = rows[0]
+    if (!f) fail(404, 'Ferma topilmadi')
+    const b = req.body ?? {}
+    const name = typeof b.name === 'string' && b.name.trim() ? str(b.name, 120) : f.name
+    const address = typeof b.address === 'string' ? str(b.address, 300) || null : f.address
+    const note = typeof b.note === 'string' ? str(b.note, 2000) || null : f.note
+    const active = typeof b.active === 'boolean' ? b.active : f.active
+    await q('UPDATE v2_farms SET name = $2, address = $3, note = $4, active = $5 WHERE id = $1', [f.id, name, address, note, active])
+    res.status(204).end()
+  }))
+
+  admin.delete('/farms/:farmId', h(async (req, res) => {
+    await q('DELETE FROM v2_farms WHERE id = $1', [req.params.farmId])
+    res.status(204).end()
+  }))
+
+  admin.put('/users/:userId/password', h(async (req, res) => {
+    const pw = String(req.body.password ?? '')
+    if (pw.length < 6) fail(422, 'Parol kamida 6 belgi bo‘lsin')
+    const r = await q('UPDATE v2_users SET pass_hash = $2 WHERE id = $1 AND NOT is_super', [req.params.userId, await bcrypt.hash(pw, 10)])
+    if (!r.rowCount) fail(404, 'Foydalanuvchi topilmadi')
+    res.status(204).end()
+  }))
+
+  api.use('/admin', admin)
 
   const farm = express.Router({ mergeParams: true })
   api.use('/farms/:farmId', farmRole, farm)
