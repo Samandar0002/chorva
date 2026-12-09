@@ -5,11 +5,14 @@
   "type": "module",
   "private": true,
   "main": "src/server.js",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "migrate": "node src/migrate.js"
+    "migrate": "node src/migrate.js",
+    "make-admin": "node src/make-admin.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
