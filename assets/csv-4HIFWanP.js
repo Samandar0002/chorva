@@ -1,0 +1,3 @@
+function e(e){if(e==null)return``;let t=String(e);return/[";\n\r]/.test(t)?`"${t.replace(/"/g,`""`)}"`:t}function t(t,n){let r=n.map(t=>e(t.label)).join(`;`),i=t.map(t=>n.map(n=>e(n.value(t))).join(`;`)).join(`\r
+`);return`﻿`+r+`\r
+`+i}function n(e,t,n=`text/csv;charset=utf-8`){let r=typeof t==`string`?new Blob([t],{type:n}):t,i=URL.createObjectURL(r),a=document.createElement(`a`);a.href=i,a.download=e,document.body.appendChild(a),a.click(),a.remove(),setTimeout(()=>URL.revokeObjectURL(i),4e3)}function r(e,r,i){n(`${e}.csv`,t(r,i))}export{r as n,n as t};
